@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Next step — Smart AI Timetable Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="onboarding-page">
+    <div class="onboarding-container onboarding-next">
+        <h1>You're all set!</h1>
+        <p class="onboarding-next-copy">Choose how you'd like to continue.</p>
+        <div class="onboarding-next-actions">
+            <a href="{{ url_for('signup_page') }}" class="btn btn-primary btn-lg">Sign up</a>
+            <a href="{{ url_for('login_page') }}" class="btn btn-secondary btn-lg">Login</a>
+            <button type="button" class="btn btn-outline btn-lg" id="continueBtn">Continue</button>
+        </div>
+        <p class="onboarding-next-hint">Sign up to save your account. Login if you have an account. Continue to use without an account.</p>
+    </div>
+    <script>
+document.getElementById('continueBtn').addEventListener('click', function() {
+    fetch('/api/onboarding/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            window.location.href = data.redirect || '/dashboard';
+        })
+        .catch(function() { window.location.href = '/dashboard'; });
+});
+    </script>
+</body>
+</html>

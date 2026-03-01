@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Study Rooms — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-rooms{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Study Rooms</h1>
+    <p class="subtitle">Study with friends — see who's active and track progress together</p>
+    <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="openCreateRoom">Create room</button>
+        <button type="button" class="btn btn-secondary" id="openJoinRoom">Join room</button>
+    </div>
+</div>
+<div class="rooms-layout">
+    <section class="panel rooms-list-panel">
+        <h2>My rooms</h2>
+        <ul class="rooms-list" id="roomsList"></ul>
+    </section>
+    <section class="panel room-detail-panel" id="roomDetailPanel">
+        <h2>Room</h2>
+        <div id="roomDetailContent">
+            <p class="empty-state">Select a room or create one.</p>
+        </div>
+    </section>
+</div>
+<div class="modal" id="modalCreateRoom">
+    <div class="modal-content">
+        <h3>Create room</h3>
+        <form id="formCreateRoom">
+            <div class="form-group">
+                <label>Room name</label>
+                <input type="text" id="createRoomName" value="Study Room" required />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close="modalCreateRoom">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal" id="modalJoinRoom">
+    <div class="modal-content">
+        <h3>Join room</h3>
+        <form id="formJoinRoom">
+            <div class="form-group">
+                <label>Join code</label>
+                <input type="text" id="joinCode" placeholder="e.g. ABC123" maxlength="6" />
+            </div>
+            <div class="form-group">
+                <label>Your display name</label>
+                <input type="text" id="joinDisplayName" placeholder="Your name" required />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close="modalJoinRoom">Cancel</button>
+                <button type="submit" class="btn btn-primary">Join</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/rooms.js') }}"></script>
+{% endblock %}

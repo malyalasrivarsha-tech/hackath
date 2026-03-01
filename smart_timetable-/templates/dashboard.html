@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-dashboard{% endblock %}
+{% block content %}
+<div class="page-header dashboard-header-with-mascot">
+    <div>
+        <h1><span class="greeting" id="greeting">Dashboard</span></h1>
+        <p class="subtitle">Your day at a glance</p>
+    </div>
+    <div class="dashboard-mascot-wrap" id="dashboardMascotWrap">
+        <div id="dashboardMascot"></div>
+        <p class="mascot-mood-label" id="mascotMoodLabel"></p>
+        <div class="dashboard-wallet">
+            <span class="wallet-item"><strong id="dashboardCoins">0</strong> coins</span>
+            <span class="wallet-item"><strong id="dashboardBananas">0</strong> bananas</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="feedMonkeyBtn" title="Spend 1 banana to feed the monkey">Feed monkey</button>
+        </div>
+    </div>
+</div>
+<div class="reminder-banner" id="reminderBanner" style="display: none;"></div>
+<div id="toastContainer" class="toast-container"></div>
+<div class="modal" id="modalProfileIncomplete">
+    <div class="modal-content">
+        <h3>Complete your profile</h3>
+        <p>Add your preferences for better scheduling and personalized plans.</p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" data-close="modalProfileIncomplete">Later</button>
+            <a href="{{ url_for('onboarding') }}" class="btn btn-primary">Complete profile</a>
+        </div>
+    </div>
+</div>
+<div class="dashboard-cards">
+    <div class="card card-today">
+        <h3>Today's Tasks</h3>
+        <div class="card-value" id="todayCount">—</div>
+        <p class="card-meta">scheduled for today</p>
+        <a href="{{ url_for('timetable') }}?view=daily" class="card-link">View daily →</a>
+    </div>
+    <div class="card card-exams">
+        <h3>Upcoming Exams</h3>
+        <div class="card-value" id="upcomingExamsCount">—</div>
+        <p class="card-meta">next 14 days</p>
+        <a href="{{ url_for('exams_page') }}" class="card-link">View exams →</a>
+    </div>
+    <div class="card card-goals">
+        <h3>Goals Progress</h3>
+        <div class="card-value" id="goalsProgress">—</div>
+        <p class="card-meta">average progress</p>
+        <a href="{{ url_for('goals_page') }}" class="card-link">View goals →</a>
+    </div>
+    <div class="card card-weekly-summary">
+        <h3>Weekly Completion %</h3>
+        <div class="card-value" id="weeklyCompletionPct">—</div>
+        <p class="card-meta" id="weeklyMissedCompleted">—</p>
+        <a href="{{ url_for('analytics') }}" class="card-link">View analytics →</a>
+    </div>
+    <div class="card card-tree">
+        <h3>Tree Growth Stage</h3>
+        <div class="card-value" id="treeStage">—</div>
+        <p class="card-meta" id="treeMeta">weekly completion</p>
+        <a href="{{ url_for('tree_page') }}" class="card-link">View tree →</a>
+    </div>
+    <div class="card card-productivity">
+        <h3>Current Productivity Score</h3>
+        <div class="card-value" id="productivityScore">—</div>
+        <p class="card-meta">last 7 days</p>
+        <a href="{{ url_for('analytics') }}" class="card-link">View analytics →</a>
+    </div>
+    <div class="card card-rooms">
+        <h3>Room activity</h3>
+        <div class="card-value" id="roomActivity">—</div>
+        <p class="card-meta" id="roomMeta">study with friends</p>
+        <a href="{{ url_for('rooms_page') }}" class="card-link">Study rooms →</a>
+    </div>
+    <div class="card card-preferences" id="preferencesCard">
+        <h3>Preferences</h3>
+        <div class="preferences-summary" id="preferencesSummary">
+            <p class="card-meta" id="preferencesText">—</p>
+        </div>
+        <a href="{{ url_for('onboarding') }}" class="card-link">Edit preferences</a>
+    </div>
+</div>
+<div class="dashboard-grid">
+    <section class="panel today-tasks-panel">
+        <h2>Today's Tasks</h2>
+        <ul class="task-list" id="todayTaskList"></ul>
+        <p class="add-task-minimal"><a href="{{ url_for('timetable') }}?view=daily&add=1" id="addTaskTodayLink">+ Add task</a></p>
+    </section>
+    <section class="panel reminders-panel">
+        <h2>Upcoming</h2>
+        <ul class="task-list" id="upcomingList"></ul>
+    </section>
+</div>
+<div class="motivation-banner" id="motivationBanner">
+    <span class="motivation-icon">💡</span>
+    <span class="motivation-text" id="motivationText">Plan your day. One task at a time.</span>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+    const profile = {{ profile | tojson | safe if profile else '{}' }};
+    const hour = new Date().getHours();
+    const isMorning = hour >= 5 && hour < 12;
+    const isEvening = hour >= 17 || hour < 5;
+    let greeting = 'Dashboard';
+    if (profile && profile.name) {
+        if (isMorning) greeting = 'Good Morning, ' + (profile.name || 'User') + '!';
+        else if (isEvening) greeting = 'Good Evening, ' + (profile.name || 'User') + '!';
+        else greeting = 'Good Afternoon, ' + (profile.name || 'User') + '!';
+        if (profile.study_preference === 'night') greeting = greeting.replace('Morning', 'Evening').replace('Afternoon', 'Evening') || greeting;
+        if (profile.focus_time === 'early_morning' && isMorning) greeting = 'Good Morning, Early Achiever!';
+        if (profile.focus_time === 'late_night' && isEvening) greeting = 'Good Evening, Night Learner!';
+    }
+    document.getElementById('greeting').textContent = greeting;
+
+    const today = new Date().toISOString().slice(0, 10);
+    function setMascotMood(completed, total) {
+        const wrap = document.getElementById('dashboardMascotWrap');
+        const container = document.getElementById('dashboardMascot');
+        const label = document.getElementById('mascotMoodLabel');
+        if (!container || !window.Mascot) return;
+        const pct = total > 0 ? (completed / total) * 100 : 100;
+        let mood = 'happy';
+        let moodText = 'Looking good!';
+        if (total === 0) { mood = 'happy'; moodText = 'Add some tasks!'; }
+        else if (pct <= 25) { mood = 'gloomy'; moodText = 'You can do it!'; }
+        else if (pct <= 50) { mood = 'sad'; moodText = 'Halfway there.'; }
+        else if (pct <= 80) { mood = 'happy'; moodText = 'Almost there!'; }
+        else { mood = 'crazy'; moodText = "You're on fire!"; }
+        container.innerHTML = '';
+        container.appendChild(Mascot.get(mood, { size: 100 }));
+        label.textContent = moodText;
+    }
+    fetch('/api/tasks?view=range&start=' + today + '&end=' + today).then(r => r.json()).then(tasks => {
+        document.getElementById('todayCount').textContent = tasks.length;
+        const list = document.getElementById('todayTaskList');
+        list.innerHTML = tasks.slice(0, 5).map(t => `
+            <li class="task-item ${t.completed ? 'completed' : ''}" data-id="${t.id}">
+                <label class="task-check"><input type="checkbox" ${t.completed ? 'checked' : ''} /> <span>${escapeHtml(t.title)}</span></label>
+                ${t.scheduled_time ? `<span class="task-time">${t.scheduled_time}</span>` : ''}
+            </li>
+        `).join('') || '<li class="empty">No tasks today.</li>';
+        bindTaskCheckboxes(list);
+        const completed = tasks.filter(t => t.completed).length;
+        setMascotMood(completed, tasks.length);
+    }).catch(() => { document.getElementById('todayCount').textContent = '0'; setMascotMood(0, 0); });
+    fetch('/api/exams').then(r => r.json()).then(exams => {
+        const in14 = exams.filter(e => e.exam_date >= today && e.exam_date <= new Date(Date.now() + 14*24*60*60*1000).toISOString().slice(0, 10));
+        document.getElementById('upcomingExamsCount').textContent = in14.length;
+    }).catch(() => { document.getElementById('upcomingExamsCount').textContent = '0'; });
+    fetch('/api/goals').then(r => r.json()).then(goals => {
+        const avg = goals.length ? Math.round(goals.reduce((a,g) => a + (g.progress_percent || 0), 0) / goals.length) : 0;
+        document.getElementById('goalsProgress').textContent = avg + '%';
+    }).catch(() => { document.getElementById('goalsProgress').textContent = '0%'; });
+    fetch('/api/analytics/summary').then(r => r.json()).then(d => {
+        const pct = d.completion_rate_week ?? 0;
+        document.getElementById('weeklyCompletionPct').textContent = pct + '%';
+        document.getElementById('weeklyMissedCompleted').textContent = (d.completed_week ?? 0) + ' completed, ' + (d.missed_tasks ?? 0) + ' missed';
+        document.getElementById('productivityScore').textContent = (d.productivity_score ?? 0) + '%';
+    }).catch(() => {
+        document.getElementById('weeklyCompletionPct').textContent = '—';
+        document.getElementById('weeklyMissedCompleted').textContent = '—';
+        document.getElementById('productivityScore').textContent = '—';
+    });
+    fetch('/api/tree-growth').then(r => r.json()).then(d => {
+        document.getElementById('treeStage').textContent = d.stage_name || 'Seed';
+        document.getElementById('treeMeta').textContent = (d.weekly_completion_rate || 0).toFixed(0) + '% weekly completion';
+    }).catch(() => { document.getElementById('treeStage').textContent = 'Seed'; });
+    fetch('/api/me').then(r => r.json()).then(function(me) {
+        document.getElementById('dashboardCoins').textContent = me.coins != null ? me.coins : 0;
+        document.getElementById('dashboardBananas').textContent = me.bananas != null ? me.bananas : 0;
+    }).catch(function() {
+        document.getElementById('dashboardCoins').textContent = '0';
+        document.getElementById('dashboardBananas').textContent = '0';
+    });
+    document.getElementById('feedMonkeyBtn').addEventListener('click', function() {
+        fetch('/api/feed-monkey', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+            .then(r => r.json())
+            .then(function(data) {
+                if (data.error) { alert(data.error); return; }
+                document.getElementById('dashboardBananas').textContent = data.bananas;
+            })
+            .catch(function() { alert('Something went wrong.'); });
+    });
+    fetch('/api/rooms').then(r => r.json()).then(rooms => {
+        const total = rooms.length;
+        document.getElementById('roomActivity').textContent = total ? total + ' room(s)' : '—';
+        document.getElementById('roomMeta').textContent = total ? 'View your rooms' : 'Study with friends';
+    }).catch(() => { document.getElementById('roomActivity').textContent = '—'; });
+
+    function showToast(msg) {
+        const c = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(function() { el.remove(); }, 4000);
+    }
+    fetch('/api/reminders').then(r => r.json()).then(function(d) {
+        const missed = d.missed || [];
+        missed.forEach(function(task) {
+            fetch('/api/tasks/' + task.id + '/reschedule', { method: 'POST' }).then(function(r) { return r.json(); }).then(function(res) {
+                if (res.success) showToast('High-priority task "' + (task.title || '').slice(0, 25) + '..." moved to ' + (res.scheduled_date || '') + ' ' + (res.scheduled_time || ''));
+            });
+        });
+        const dueSoon = d.due_soon || [];
+        const banner = document.getElementById('reminderBanner');
+        if (dueSoon.length > 0) {
+            banner.style.display = 'block';
+            banner.innerHTML = '<strong>High priority:</strong> ' + dueSoon.map(function(t) {
+                return escapeHtml((t.title || '').slice(0, 40)) + (t.scheduled_time ? ' at ' + t.scheduled_time : '');
+            }).join(' · ') + ' <button type="button" class="btn btn-sm btn-primary reminder-done" data-id="' + dueSoon[0].id + '">Done</button> <button type="button" class="btn btn-sm btn-secondary reminder-reschedule" data-id="' + dueSoon[0].id + '">Reschedule</button>';
+            banner.querySelector('.reminder-done').addEventListener('click', function() {
+                fetch('/api/tasks/' + this.dataset.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ completed: true }) }).then(function() { banner.style.display = 'none'; });
+            });
+            banner.querySelector('.reminder-reschedule').addEventListener('click', function() {
+                fetch('/api/tasks/' + this.dataset.id + '/reschedule', { method: 'POST' }).then(function(r) { return r.json(); }).then(function(res) {
+                    if (res.success) showToast('Task rescheduled to ' + (res.scheduled_date || '') + ' ' + (res.scheduled_time || '')); banner.style.display = 'none';
+                });
+            });
+        }
+    }).catch(function() {});
+    fetch('/api/tasks?view=range&start=' + today + '&end=' + new Date(Date.now() + 7*24*60*60*1000).toISOString().slice(0, 10)).then(r => r.json()).then(tasks => {
+        const list = document.getElementById('upcomingList');
+        const future = tasks.filter(t => t.scheduled_date >= today && !t.completed).slice(0, 5);
+        list.innerHTML = future.map(t => `
+            <li class="task-item" data-id="${t.id}">
+                <span>${escapeHtml(t.title)}</span>
+                <span class="task-meta">${t.scheduled_date} ${t.scheduled_time || ''}</span>
+            </li>
+        `).join('') || '<li class="empty">Nothing upcoming.</li>';
+    });
+    const messages = [
+        'Plan your day. One task at a time.',
+        'Small steps lead to big results.',
+        'You have time. Use it wisely.',
+        'Focus on the next task only.',
+        'Consistency beats intensity.'
+    ];
+    document.getElementById('motivationText').textContent = messages[Math.floor(Math.random() * messages.length)];
+    fetch('/api/profile/complete').then(r => r.json()).then(data => {
+        if (!data.complete && (data.missing || []).length > 0) {
+            document.getElementById('modalProfileIncomplete').classList.add('open');
+        }
+    }).catch(function() {});
+    document.querySelectorAll('#modalProfileIncomplete [data-close]').forEach(btn => {
+        btn.addEventListener('click', () => document.getElementById('modalProfileIncomplete').classList.remove('open'));
+    });
+    const prefText = document.getElementById('preferencesText');
+    if (profile && profile.user_type) {
+        const parts = [];
+        parts.push(profile.user_type === 'student' ? 'Student' : 'Working');
+        if (profile.study_preference) parts.push(profile.study_preference === 'night' ? 'Night Owl' : 'Morning Bird');
+        if (profile.available_hours) parts.push(profile.available_hours + 'h/day');
+        prefText.textContent = parts.join(' · ') || 'Set in onboarding';
+    } else {
+        prefText.textContent = 'Complete onboarding to set preferences';
+    }
+    function bindTaskCheckboxes(container) {
+        if (!container) return;
+        container.querySelectorAll('input[type=checkbox]').forEach(cb => {
+            cb.addEventListener('change', function() {
+                const li = this.closest('.task-item');
+                const id = li && li.dataset.id;
+                if (!id) return;
+                fetch('/api/tasks/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ completed: this.checked }) })
+                    .then(() => li.classList.toggle('completed', this.checked));
+            });
+        });
+    }
+    function escapeHtml(s) { const div = document.createElement('div'); div.textContent = s; return div.innerHTML; }
+})();
+</script>
+{% endblock %}

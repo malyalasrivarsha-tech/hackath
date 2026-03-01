@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Exams — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-exams{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Exams</h1>
+    <p class="subtitle">Priority-based exam scheduler with auto revision slots</p>
+    <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="openAddExam">+ Add Exam</button>
+        <button type="button" class="btn btn-secondary" id="generateExamPlan">Generate revision plan</button>
+    </div>
+</div>
+<div class="exams-list" id="examsList"></div>
+<div class="modal" id="modalExam">
+    <div class="modal-content">
+        <h3 id="modalExamTitle">Add Exam</h3>
+        <form id="formExam">
+            <input type="hidden" id="examId" />
+            <div class="form-group">
+                <label>Exam name *</label>
+                <input type="text" id="examName" required />
+            </div>
+            <div class="form-group">
+                <label>Subject</label>
+                <select id="examSubject"></select>
+            </div>
+            <div class="form-group">
+                <label>Exam date *</label>
+                <input type="date" id="examDate" required />
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Difficulty</label>
+                    <select id="examDifficulty">
+                        <option value="Easy">Easy</option>
+                        <option value="Medium" selected>Medium</option>
+                        <option value="Hard">Hard</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Importance (1–5)</label>
+                    <input type="number" id="examImportance" value="3" min="1" max="5" />
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close="modalExam">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+    const listEl = document.getElementById('examsList');
+    const modal = document.getElementById('modalExam');
+    function loadSubjects() {
+        return fetch('/api/subjects').then(r => r.json()).then(subs => {
+            const sel = document.getElementById('examSubject');
+            sel.innerHTML = '<option value="">—</option>' + subs.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+            return subs;
+        });
+    }
+    function loadExams() {
+        fetch('/api/exams').then(r => r.json()).then(exams => {
+            const today = new Date().toISOString().slice(0, 10);
+            listEl.innerHTML = exams.map(e => {
+                const daysLeft = e.exam_date >= today ? Math.ceil((new Date(e.exam_date) - new Date()) / (24*60*60*1000)) : null;
+                return `
+                <div class="exam-card exam-card-minimal" data-id="${e.id}">
+                    <div class="exam-header">
+                        <h3>${escapeHtml(e.name)}</h3>
+                        ${daysLeft !== null ? `<span class="exam-days-left">${daysLeft} days left</span>` : '<span class="exam-past">Past</span>'}
+                        <div class="exam-card-menu">
+                            <button type="button" class="btn-icon exam-menu-trigger" aria-label="Options">⋯</button>
+                            <div class="exam-dropdown" style="display: none;">
+                                <button type="button" class="exam-dropdown-item edit-exam" data-id="${e.id}">Edit</button>
+                                <button type="button" class="exam-dropdown-item delete-exam" data-id="${e.id}">Delete</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="exam-meta">
+                        <span class="badge difficulty-${(e.difficulty || '').toLowerCase()}">${e.difficulty || 'Medium'}</span>
+                        <span class="exam-date">${e.exam_date}</span>
+                        <span>${e.importance || 3}/5</span>
+                        ${e.subject_name ? `<span>${escapeHtml(e.subject_name)}</span>` : ''}
+                    </div>
+                </div>
+            `}).join('') || '<p class="empty-state">No exams. Add one to get revision plans.</p>';
+            listEl.querySelectorAll('.exam-menu-trigger').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const open = listEl.querySelector('.exam-dropdown[style="display: block;"]');
+                    if (open && open !== this.nextElementSibling) open.style.display = 'none';
+                    const dd = this.nextElementSibling;
+                    dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+                });
+            });
+            document.addEventListener('click', () => listEl.querySelectorAll('.exam-dropdown').forEach(d => d.style.display = 'none'));
+            listEl.querySelectorAll('.edit-exam').forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); editExam(btn.dataset.id); }));
+            listEl.querySelectorAll('.delete-exam').forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); deleteExam(btn.dataset.id); }));
+        });
+    }
+    function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    function editExam(id) {
+        fetch('/api/exams').then(r => r.json()).then(exams => {
+            const e = exams.find(x => x.id == id);
+            if (!e) return;
+            document.getElementById('examId').value = e.id;
+            document.getElementById('examName').value = e.name;
+            document.getElementById('examSubject').value = e.subject_id || '';
+            document.getElementById('examDate').value = e.exam_date;
+            document.getElementById('examDifficulty').value = e.difficulty || 'Medium';
+            document.getElementById('examImportance').value = e.importance || 3;
+            document.getElementById('modalExamTitle').textContent = 'Edit Exam';
+            modal.classList.add('open');
+        });
+    }
+    function deleteExam(id) {
+        if (!confirm('Delete this exam?')) return;
+        fetch('/api/exams/' + id, { method: 'DELETE' }).then(() => loadExams());
+    }
+    document.getElementById('openAddExam').addEventListener('click', () => {
+        document.getElementById('formExam').reset();
+        document.getElementById('examId').value = '';
+        document.getElementById('examImportance').value = 3;
+        document.getElementById('modalExamTitle').textContent = 'Add Exam';
+        loadSubjects().then(() => modal.classList.add('open'));
+    });
+    document.getElementById('formExam').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const id = document.getElementById('examId').value;
+        const payload = {
+            name: document.getElementById('examName').value,
+            subject_id: document.getElementById('examSubject').value || null,
+            exam_date: document.getElementById('examDate').value,
+            difficulty: document.getElementById('examDifficulty').value,
+            importance: parseInt(document.getElementById('examImportance').value, 10)
+        };
+        const url = id ? '/api/exams/' + id : '/api/exams';
+        const method = id ? 'PUT' : 'POST';
+        fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+            .then(r => r.json()).then(() => { modal.classList.remove('open'); loadExams(); });
+    });
+    document.getElementById('generateExamPlan').addEventListener('click', () => {
+        fetch('/api/exams/generate-plan', { method: 'POST' }).then(r => r.json())
+            .then(d => { alert('Added ' + (d.slots_added || 0) + ' revision slots to your timetable.'); loadExams(); });
+    });
+    modal.querySelectorAll('[data-close="modalExam"]').forEach(btn => btn.addEventListener('click', () => modal.classList.remove('open')));
+    loadSubjects().then(() => loadExams());
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Profile — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-profile{% endblock %}
+{% block content %}
+<div class="page-header profile-page-header">
+    <div class="profile-header-content">
+        <h1>Your corner</h1>
+        <p class="subtitle">Feed your goals. Your stash, your monkey, your rules.</p>
+        <button type="button" class="btn btn-primary" id="editProfileBtn">Edit profile</button>
+    </div>
+    <div class="profile-mascot-wrap" id="profileMascotWrap"></div>
+</div>
+<div class="profile-stash card">
+    <h3>Your stash</h3>
+    <div class="profile-stash-values">
+        <span class="stash-item"><strong id="profileCoins">{{ profile.coins|default(0) }}</strong> coins</span>
+        <span class="stash-item"><strong id="profileBananas">{{ profile.bananas|default(0) }}</strong> bananas</span>
+    </div>
+    <p class="profile-stash-hint">Complete tasks for coins, buy bananas in the Shop, feed your monkey on the dashboard.</p>
+</div>
+<div class="profile-card">
+    <div class="profile-display" id="profileDisplay">
+        <div class="profile-row"><span class="profile-label">Name</span><span id="dispName">{{ profile.name or '—' }}</span></div>
+        <div class="profile-row"><span class="profile-label">Email</span><span id="dispEmail">{{ profile.email or '—' }}</span></div>
+        <div class="profile-row"><span class="profile-label">User type</span><span id="dispUserType">{{ 'Student' if (profile.user_type or '').lower() == 'student' else ('Working' if (profile.user_type or '').lower() == 'working' else '—') }}</span></div>
+        {% if (profile.user_type or '').lower() == 'student' %}
+        <div class="profile-row"><span class="profile-label">Education level</span><span id="dispEducationLevel">{{ profile.education_level or '—' }}</span></div>
+        <div class="profile-row"><span class="profile-label">Study preference</span><span id="dispStudyPref">{{ 'Morning Bird' if (profile.study_preference or '').lower() == 'day' else ('Night Owl' if (profile.study_preference or '').lower() == 'night' else (profile.study_preference or '—')) }}</span></div>
+        {% endif %}
+        {% if (profile.user_type or '').lower() == 'working' %}
+        <div class="profile-row"><span class="profile-label">Work timing</span><span id="dispWorkTime">{{ (profile.work_start or '—') }} – {{ profile.work_end or '—' }}</span></div>
+        <div class="profile-row"><span class="profile-label">Focus time</span><span id="dispFocusTime">{{ profile.focus_time or '—' }}</span></div>
+        {% endif %}
+        <div class="profile-row"><span class="profile-label">Available hours</span><span id="dispAvailableHours">{{ profile.available_hours or '—' }}</span></div>
+    </div>
+    <form id="profileForm" class="profile-form" style="display: none;">
+        <div class="form-group">
+            <label for="profileName">Name *</label>
+            <input type="text" id="profileName" name="name" required value="{{ profile.name or '' }}" />
+            <span class="field-error" id="errName"></span>
+        </div>
+        <div class="form-group">
+            <label for="profileEmail">Email *</label>
+            <input type="email" id="profileEmail" name="email" required value="{{ profile.email or '' }}" />
+            <span class="field-error" id="errEmail"></span>
+        </div>
+        <div class="form-group">
+            <label>User type</label>
+            <select id="profileUserType" name="user_type">
+                <option value="student" {{ 'selected' if (profile.user_type or '').lower() == 'student' else '' }}>Student</option>
+                <option value="working" {{ 'selected' if (profile.user_type or '').lower() == 'working' else '' }}>Working</option>
+            </select>
+        </div>
+        <div class="form-group profile-student-only">
+            <label for="profileEducationLevel">Education level</label>
+            <select id="profileEducationLevel" name="education_level">
+                <option value="school" {{ 'selected' if (profile.education_level or '').lower() == 'school' else '' }}>School</option>
+                <option value="college" {{ 'selected' if (profile.education_level or '').lower() == 'college' else '' }}>College</option>
+            </select>
+        </div>
+        <div class="form-group profile-student-only">
+            <label for="profileStudyPref">Study preference</label>
+            <select id="profileStudyPref" name="study_preference">
+                <option value="day" {{ 'selected' if (profile.study_preference or '').lower() == 'day' else '' }}>Morning Bird (Day)</option>
+                <option value="night" {{ 'selected' if (profile.study_preference or '').lower() == 'night' else '' }}>Night Owl (Night)</option>
+            </select>
+        </div>
+        <div class="form-row profile-working-only">
+            <div class="form-group">
+                <label for="profileWorkStart">Work start</label>
+                <input type="time" id="profileWorkStart" name="work_start" value="{{ profile.work_start or '09:00' }}" />
+            </div>
+            <div class="form-group">
+                <label for="profileWorkEnd">Work end</label>
+                <input type="time" id="profileWorkEnd" name="work_end" value="{{ profile.work_end or '17:00' }}" />
+            </div>
+        </div>
+        <div class="form-group profile-working-only">
+            <label for="profileFocusTime">Focus time</label>
+            <select id="profileFocusTime" name="focus_time">
+                <option value="early_morning" {{ 'selected' if (profile.focus_time or '').lower() == 'early_morning' else '' }}>Early Morning</option>
+                <option value="after_work" {{ 'selected' if (profile.focus_time or '').lower() == 'after_work' else '' }}>After Work</option>
+                <option value="late_night" {{ 'selected' if (profile.focus_time or '').lower() == 'late_night' else '' }}>Late Night</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="profileAvailableHours">Available hours per day</label>
+            <input type="number" id="profileAvailableHours" name="available_hours" value="{{ profile.available_hours or 2 }}" min="0.5" step="0.5" />
+        </div>
+        <div class="form-group">
+            <label for="profilePassword">New password (leave blank to keep)</label>
+            <input type="password" id="profilePassword" name="password" placeholder="Min 6 characters" />
+            <span class="field-error" id="errPassword"></span>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="profileCancel">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
+</div>
+<div class="profile-toast" id="profileToast" role="alert"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+    const profile = {{ profile | tojson | safe }};
+    const display = document.getElementById('profileDisplay');
+    const form = document.getElementById('profileForm');
+    const editBtn = document.getElementById('editProfileBtn');
+    const cancelBtn = document.getElementById('profileCancel');
+    const toast = document.getElementById('profileToast');
+
+    function showToast(msg, isError) {
+        toast.textContent = msg;
+        toast.className = 'profile-toast show' + (isError ? ' error' : '');
+        setTimeout(function() { toast.classList.remove('show'); }, 3500);
+    }
+
+    function toggleVisibility(showForm) {
+        display.style.display = showForm ? 'none' : 'block';
+        form.style.display = showForm ? 'block' : 'none';
+        editBtn.style.display = showForm ? 'none' : 'inline-block';
+    }
+
+    function toggleStudentWorking() {
+        const isStudent = document.getElementById('profileUserType').value === 'student';
+        document.querySelectorAll('.profile-student-only').forEach(function(el) { el.style.display = isStudent ? 'block' : 'none'; });
+        document.querySelectorAll('.profile-working-only').forEach(function(el) { el.style.display = isStudent ? 'none' : 'block'; });
+    }
+
+    editBtn.addEventListener('click', function() { toggleVisibility(true); toggleStudentWorking(); });
+    cancelBtn.addEventListener('click', function() { toggleVisibility(false); });
+    document.getElementById('profileUserType').addEventListener('change', toggleStudentWorking);
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        document.querySelectorAll('.field-error').forEach(function(el) { el.textContent = ''; });
+        var name = (document.getElementById('profileName').value || '').trim();
+        var email = (document.getElementById('profileEmail').value || '').trim();
+        var password = (document.getElementById('profilePassword').value || '').trim();
+        var valid = true;
+        if (!name) { document.getElementById('errName').textContent = 'Name is required.'; valid = false; }
+        if (!email) { document.getElementById('errEmail').textContent = 'Email is required.'; valid = false; }
+        else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) { document.getElementById('errEmail').textContent = 'Invalid email format.'; valid = false; }
+        if (password && password.length < 6) { document.getElementById('errPassword').textContent = 'Password must be at least 6 characters.'; valid = false; }
+        if (!valid) return;
+
+        var payload = {
+            name: name,
+            email: email,
+            user_type: document.getElementById('profileUserType').value,
+            education_level: document.getElementById('profileEducationLevel').value,
+            study_preference: document.getElementById('profileStudyPref').value,
+            work_start: document.getElementById('profileWorkStart').value,
+            work_end: document.getElementById('profileWorkEnd').value,
+            focus_time: document.getElementById('profileFocusTime').value,
+            available_hours: parseFloat(document.getElementById('profileAvailableHours').value) || 2
+        };
+        if (password) payload.password = password;
+
+        fetch('{{ url_for("api_profile_update") }}', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(function(r) { return r.json().then(function(d) { return { status: r.status, data: d }; }); })
+        .then(function(res) {
+            if (res.status === 200) {
+                showToast('Profile updated.');
+                document.getElementById('dispName').textContent = res.data.name || '—';
+                document.getElementById('dispEmail').textContent = res.data.email || '—';
+                document.getElementById('dispUserType').textContent = (res.data.user_type || '').toLowerCase() === 'student' ? 'Student' : ((res.data.user_type || '').toLowerCase() === 'working' ? 'Working' : '—');
+                var de = document.getElementById('dispEducationLevel'); if (de) de.textContent = res.data.education_level || '—';
+                var ds = document.getElementById('dispStudyPref'); if (ds) ds.textContent = (res.data.study_preference || '').toLowerCase() === 'day' ? 'Morning Bird' : ((res.data.study_preference || '').toLowerCase() === 'night' ? 'Night Owl' : (res.data.study_preference || '—'));
+                var dw = document.getElementById('dispWorkTime'); if (dw) dw.textContent = (res.data.work_start || '—') + ' – ' + (res.data.work_end || '—');
+                var df = document.getElementById('dispFocusTime'); if (df) df.textContent = res.data.focus_time || '—';
+                document.getElementById('dispAvailableHours').textContent = res.data.available_hours != null ? res.data.available_hours : '—';
+                toggleVisibility(false);
+                document.getElementById('profilePassword').value = '';
+            } else {
+                showToast(res.data.error || 'Failed to update.', true);
+            }
+        })
+        .catch(function() { showToast('Failed to update profile.', true); });
+    });
+
+    toggleStudentWorking();
+    fetch('/api/me').then(function(r) { return r.json(); }).then(function(me) {
+        document.getElementById('profileCoins').textContent = me.coins != null ? me.coins : 0;
+        document.getElementById('profileBananas').textContent = me.bananas != null ? me.bananas : 0;
+    }).catch(function() {});
+    if (window.Mascot) {
+        var wrap = document.getElementById('profileMascotWrap');
+        if (wrap) wrap.appendChild(Mascot.get('happy', { size: 80 }));
+    }
+})();
+</script>
+{% endblock %}

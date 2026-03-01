@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Goals — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-goals{% endblock %}
+{% block content %}
+<div class="page-header goals-page-header">
+    <div>
+        <h1>Goals</h1>
+        <p class="subtitle">Short-term and long-term goals with auto-generated study plans</p>
+        <button type="button" class="btn btn-primary" id="openAddGoal">+ Add Goal</button>
+    </div>
+</div>
+<div class="goals-hero">
+    <div class="goals-hero-visual">
+        <div class="banyan-tree-svg" aria-hidden="true">
+            <svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg">
+                <defs><linearGradient id="banyanTrunk" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#5D4E37"/><stop offset="100%" stop-color="#8B7355"/></linearGradient></defs>
+                <path d="M 80 120 L 80 45 Q 75 35 70 30 L 65 25" stroke="url(#banyanTrunk)" stroke-width="10" fill="none" stroke-linecap="round"/>
+                <path d="M 80 70 L 45 95 L 42 118" stroke="url(#banyanTrunk)" stroke-width="5" fill="none" stroke-linecap="round"/>
+                <path d="M 80 70 L 115 95 L 118 118" stroke="url(#banyanTrunk)" stroke-width="5" fill="none" stroke-linecap="round"/>
+                <path d="M 80 45 L 55 55 L 35 75 L 30 100" stroke="url(#banyanTrunk)" stroke-width="4" fill="none" stroke-linecap="round"/>
+                <path d="M 80 45 L 105 55 L 125 75 L 130 100" stroke="url(#banyanTrunk)" stroke-width="4" fill="none" stroke-linecap="round"/>
+                <ellipse cx="50" cy="25" rx="28" ry="18" class="banyan-canopy" fill="#2D5A27"/>
+                <ellipse cx="80" cy="20" rx="32" ry="20" class="banyan-canopy" fill="#3D7A35"/>
+                <ellipse cx="110" cy="25" rx="26" ry="16" class="banyan-canopy" fill="#2D5A27"/>
+                <ellipse cx="35" cy="55" rx="20" ry="14" class="banyan-canopy" fill="#3D7A35"/>
+                <ellipse cx="125" cy="55" rx="20" ry="14" class="banyan-canopy" fill="#3D7A35"/>
+            </svg>
+        </div>
+        <div class="goals-hero-mascot" id="goalsHeroMascot"></div>
+    </div>
+    <p class="goals-hero-copy">Your goals feed your banana tree. Set goals, generate plans, and watch your progress grow.</p>
+</div>
+<div class="goals-tabs">
+    <button type="button" class="tab active" data-type="all">All</button>
+    <button type="button" class="tab" data-type="short_term">Short Term</button>
+    <button type="button" class="tab" data-type="long_term">Long Term</button>
+</div>
+<div class="goals-list" id="goalsList"></div>
+<div class="modal" id="modalGoal">
+    <div class="modal-content">
+        <h3 id="modalGoalTitle">Add Goal</h3>
+        <form id="formGoal">
+            <div class="form-group">
+                <label>Title *</label>
+                <input type="text" id="goalTitle" required placeholder="e.g. Finish Maths Chapter 3 in 7 days" />
+            </div>
+            <div class="form-group">
+                <label>Type</label>
+                <select id="goalType">
+                    <option value="short_term">Short Term</option>
+                    <option value="long_term">Long Term</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Deadline *</label>
+                    <input type="date" id="goalDeadline" required />
+                </div>
+                <div class="form-group">
+                    <label>Target date (long-term)</label>
+                    <input type="date" id="goalTargetDate" />
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Priority (1–3)</label>
+                    <input type="number" id="goalPriority" value="2" min="1" max="3" />
+                </div>
+                <div class="form-group">
+                    <label>Available hours per day</label>
+                    <input type="number" id="goalAvailableHours" value="2" min="0.5" step="0.5" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="goalDescription" rows="2"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close="modalGoal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create & Generate Plan</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+    const listEl = document.getElementById('goalsList');
+    const modal = document.getElementById('modalGoal');
+    let filterType = 'all';
+    function loadGoals() {
+        fetch('/api/goals').then(r => r.json()).then(goals => {
+            const filtered = filterType === 'all' ? goals : goals.filter(g => g.goal_type === filterType);
+            listEl.innerHTML = filtered.map(g => `
+                <div class="goal-card ${g.goal_type}" data-id="${g.id}">
+                    <div class="goal-header">
+                        <h3>${escapeHtml(g.title)}</h3>
+                        <span class="goal-badge">${g.goal_type.replace('_',' ')}</span>
+                        <div class="goal-actions">
+                            <button type="button" class="btn-icon edit-goal" data-id="${g.id}">✎</button>
+                            <button type="button" class="btn-icon delete-goal" data-id="${g.id}">×</button>
+                        </div>
+                    </div>
+                    ${g.description ? `<p class="goal-desc">${escapeHtml(g.description)}</p>` : ''}
+                    <div class="goal-meta">
+                        <span>Deadline: ${g.deadline}</span>
+                        <span>Priority: ${g.priority}</span>
+                    </div>
+                    <div class="goal-progress">
+                        <div class="progress-bar"><div class="progress-fill" style="width:${g.progress_percent || 0}%"></div></div>
+                        <span>${g.progress_percent || 0}%</span>
+                    </div>
+                </div>
+            `).join('') || '<p class="empty-state">No goals yet. Add one to get started.</p>';
+            listEl.querySelectorAll('.edit-goal').forEach(btn => btn.addEventListener('click', () => editGoal(btn.dataset.id)));
+            listEl.querySelectorAll('.delete-goal').forEach(btn => btn.addEventListener('click', () => deleteGoal(btn.dataset.id)));
+        });
+    }
+    function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    function editGoal(id) {
+        fetch('/api/goals').then(r => r.json()).then(goals => {
+            const g = goals.find(x => x.id == id);
+            if (!g) return;
+            document.getElementById('goalTitle').value = g.title;
+            document.getElementById('goalType').value = g.goal_type;
+            document.getElementById('goalDeadline').value = g.deadline;
+            document.getElementById('goalTargetDate').value = g.target_date || '';
+            document.getElementById('goalPriority').value = g.priority || 2;
+            document.getElementById('goalDescription').value = g.description || '';
+            document.getElementById('modalGoalTitle').textContent = 'Edit Goal';
+            modal.dataset.editId = id;
+            modal.classList.add('open');
+        });
+    }
+    function deleteGoal(id) {
+        if (!confirm('Delete this goal and its generated tasks?')) return;
+        fetch('/api/goals/' + id, { method: 'DELETE' }).then(() => loadGoals());
+    }
+    document.querySelectorAll('.goals-tabs .tab').forEach(t => {
+        t.addEventListener('click', function() {
+            document.querySelectorAll('.goals-tabs .tab').forEach(x => x.classList.remove('active'));
+            this.classList.add('active');
+            filterType = this.dataset.type;
+            loadGoals();
+        });
+    });
+    document.getElementById('openAddGoal').addEventListener('click', () => {
+        document.getElementById('formGoal').reset();
+        document.getElementById('goalPriority').value = 2;
+        document.getElementById('goalAvailableHours').value = 2;
+        document.getElementById('modalGoalTitle').textContent = 'Add Goal';
+        delete modal.dataset.editId;
+        modal.classList.add('open');
+    });
+    document.getElementById('formGoal').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const payload = {
+            title: document.getElementById('goalTitle').value,
+            goal_type: document.getElementById('goalType').value,
+            deadline: document.getElementById('goalDeadline').value,
+            target_date: document.getElementById('goalTargetDate').value || null,
+            priority: parseInt(document.getElementById('goalPriority').value, 10),
+            available_hours: parseFloat(document.getElementById('goalAvailableHours').value) || 2,
+            description: document.getElementById('goalDescription').value
+        };
+        const editId = modal.dataset.editId;
+        const url = editId ? '/api/goals/' + editId : '/api/goals';
+        const method = editId ? 'PUT' : 'POST';
+        const body = editId ? { title: payload.title, deadline: payload.deadline, target_date: payload.target_date, priority: payload.priority, description: payload.description } : payload;
+        fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(r => r.json()).then(() => { modal.classList.remove('open'); loadGoals(); });
+    });
+    modal.querySelectorAll('[data-close="modalGoal"]').forEach(btn => btn.addEventListener('click', () => modal.classList.remove('open')));
+    if (window.Mascot) {
+        const heroMascot = document.getElementById('goalsHeroMascot');
+        if (heroMascot) heroMascot.appendChild(Mascot.get('happy', { size: 80 }));
+    }
+    loadGoals();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Timetable — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-timetable{% endblock %}
+{% block content %}
+<div class="page-header timetable-header">
+    <h1>Timetable</h1>
+    <div class="view-tabs">
+        <button type="button" class="tab active" data-view="daily">Daily</button>
+        <button type="button" class="tab" data-view="weekly">Weekly</button>
+        <button type="button" class="tab" data-view="calendar">Calendar</button>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="openAddTask">+ Add Task</button>
+        <button type="button" class="btn btn-secondary" id="openAddSubject">+ Subject</button>
+    </div>
+</div>
+<div class="timetable-toolbar">
+    <button type="button" class="nav-day" id="prevDay">←</button>
+    <span class="current-range" id="currentRange"></span>
+    <button type="button" class="nav-day" id="nextDay">→</button>
+</div>
+<div class="timetable-views">
+    <div class="view-panel view-daily active" id="viewDaily">
+        <div class="day-columns" id="dayColumns"></div>
+    </div>
+    <div class="view-panel view-weekly" id="viewWeekly">
+        <div class="week-grid" id="weekGrid"></div>
+    </div>
+    <div class="view-panel view-calendar" id="viewCalendar">
+        <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
+</div>
+<!-- Modals -->
+<div class="modal" id="modalTask">
+    <div class="modal-content">
+        <h3 id="modalTaskTitle">Add Task</h3>
+        <form id="formTask">
+            <input type="hidden" id="taskId" />
+            <div class="form-group">
+                <label>Title *</label>
+                <input type="text" id="taskTitle" required />
+            </div>
+            <div class="form-group">
+                <label>Subject</label>
+                <select id="taskSubject"></select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" id="taskDate" />
+                </div>
+                <div class="form-group">
+                    <label>Time</label>
+                    <input type="time" id="taskTime" />
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Duration (min)</label>
+                    <input type="number" id="taskDuration" value="60" min="15" step="15" />
+                </div>
+                <div class="form-group">
+                    <label>Deadline</label>
+                    <input type="date" id="taskDeadline" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Priority (1–5)</label>
+                <input type="number" id="taskPriority" value="2" min="1" max="5" />
+            </div>
+            <div class="form-group">
+                <label>Add to goal</label>
+                <select id="taskGoal">
+                    <option value="">— None (scheduled task)</option>
+                </select>
+                <p class="form-hint">If you select a goal, this task won't appear on the daily calendar.</p>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="taskDescription" rows="2"></textarea>
+            </div>
+            <div class="form-group subtasks-group" id="subtasksGroup">
+                <label>Subtasks</label>
+                <ul class="subtasks-list" id="subtasksList"></ul>
+                <button type="button" class="btn btn-secondary btn-sm" id="addSubtaskBtn">+ Add subtask</button>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close="modalTask">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" class="btn btn-danger btn-reschedule" id="btnReschedule" style="display:none">Auto-reschedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal" id="modalSubject">
+    <div class="modal-content">
+        <h3>Add Subject</h3>
+        <form id="formSubject">
+            <div class="form-group">
+                <label>Name *</label>
+                <input type="text" id="subjectName" required />
+            </div>
+            <div class="form-group">
+                <label>Color</label>
+                <input type="color" id="subjectColor" value="#6366f1" />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close="modalSubject">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/timetable.js') }}"></script>
+{% endblock %}
