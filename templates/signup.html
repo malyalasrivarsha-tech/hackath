@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign up — Smart AI Timetable Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="onboarding-page">
+    <div class="onboarding-container">
+        <h1>Sign up</h1>
+        <p class="onboarding-next-copy">Create an account to save your progress and login from any device.</p>
+        <form id="signupForm" class="onboarding-form">
+            <div class="form-group">
+                <label for="signupName">Name *</label>
+                <input type="text" id="signupName" name="name" required placeholder="Your name" value="User" />
+            </div>
+            <div class="form-group">
+                <label for="signupEmail">Email *</label>
+                <input type="email" id="signupEmail" name="email" required placeholder="you@example.com" />
+                <span class="field-error" id="signupErrEmail"></span>
+            </div>
+            <div class="form-group">
+                <label for="signupPassword">Password *</label>
+                <input type="password" id="signupPassword" name="password" required minlength="6" placeholder="Min 6 characters" />
+                <span class="field-error" id="signupErrPassword"></span>
+            </div>
+            <div class="form-group">
+                <label for="signupConfirm">Confirm password *</label>
+                <input type="password" id="signupConfirm" name="confirm" required minlength="6" placeholder="Repeat password" />
+                <span class="field-error" id="signupErrConfirm"></span>
+            </div>
+            <div class="modal-actions">
+                <a href="{{ url_for('login_page') }}" class="btn btn-secondary">Back to Login</a>
+                <button type="submit" class="btn btn-primary">Sign up</button>
+            </div>
+        </form>
+    </div>
+    <script>
+document.getElementById('signupForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var email = (document.getElementById('signupEmail').value || '').trim();
+    var password = document.getElementById('signupPassword').value || '';
+    var confirm = document.getElementById('signupConfirm').value || '';
+    var errEmail = document.getElementById('signupErrEmail');
+    var errPassword = document.getElementById('signupErrPassword');
+    var errConfirm = document.getElementById('signupErrConfirm');
+    errEmail.textContent = '';
+    errPassword.textContent = '';
+    errConfirm.textContent = '';
+    var valid = true;
+    if (!email) { errEmail.textContent = 'Email is required.'; valid = false; }
+    else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) { errEmail.textContent = 'Invalid email format.'; valid = false; }
+    if (password.length < 6) { errPassword.textContent = 'Password must be at least 6 characters.'; valid = false; }
+    if (password !== confirm) { errConfirm.textContent = 'Passwords do not match.'; valid = false; }
+    if (!valid) return;
+    fetch('/api/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name: (document.getElementById('signupName').value || '').trim() || 'User',
+            email: email,
+            password: password
+        })
+    })
+    .then(function(r) { return r.json().then(function(d) { return { status: r.status, data: d }; }); })
+    .then(function(res) {
+        if (res.status === 400 && res.data.error) {
+            errEmail.textContent = res.data.error;
+            if (res.data.error.indexOf('Password') !== -1) errPassword.textContent = res.data.error;
+            return;
+        }
+        if (res.data.redirect) window.location.href = res.data.redirect;
+        else window.location.href = '/dashboard';
+    })
+    .catch(function() { errEmail.textContent = 'Something went wrong.'; });
+});
+    </script>
+</body>
+</html>

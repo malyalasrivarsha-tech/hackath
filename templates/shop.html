@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Shop — Smart AI Timetable Assistant{% endblock %}
+{% block body_class %}page-shop{% endblock %}
+{% block content %}
+<div class="page-header shop-header">
+    <h1>Shop</h1>
+    <p class="subtitle">Earn coins by completing tasks. Spend them on bananas to feed your monkey!</p>
+</div>
+<div class="shop-content">
+    <div class="shop-mascot-wrap" id="shopMascotWrap">
+        <div id="shopMascot"></div>
+        <p class="shop-mascot-label">Your monkey is here. Buy bananas to feed him on the dashboard.</p>
+    </div>
+    <div class="shop-wallet card">
+        <h3>Your wallet</h3>
+        <div class="shop-balances">
+            <span class="shop-balance"><strong id="shopCoins">0</strong> coins</span>
+            <span class="shop-balance"><strong id="shopBananas">0</strong> bananas</span>
+        </div>
+        <p class="shop-earn-hint">Complete tasks to earn 2 coins each.</p>
+    </div>
+    <div class="shop-item card">
+        <h3>Buy banana</h3>
+        <p>2 coins = 1 banana. Use bananas to feed the monkey on your dashboard.</p>
+        <button type="button" class="btn btn-primary" id="buyBananaBtn">Buy 1 banana (2 coins)</button>
+        <span class="shop-item-error" id="buyBananaError"></span>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+    function loadWallet() {
+        fetch('/api/me').then(function(r) { return r.json(); }).then(function(me) {
+            document.getElementById('shopCoins').textContent = me.coins != null ? me.coins : 0;
+            document.getElementById('shopBananas').textContent = me.bananas != null ? me.bananas : 0;
+        }).catch(function() {
+            document.getElementById('shopCoins').textContent = '0';
+            document.getElementById('shopBananas').textContent = '0';
+        });
+    }
+    document.getElementById('buyBananaBtn').addEventListener('click', function() {
+        var errEl = document.getElementById('buyBananaError');
+        errEl.textContent = '';
+        fetch('/api/shop/buy-banana', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    errEl.textContent = data.error;
+                    return;
+                }
+                document.getElementById('shopCoins').textContent = data.coins;
+                document.getElementById('shopBananas').textContent = data.bananas;
+            })
+            .catch(function() { errEl.textContent = 'Something went wrong.'; });
+    });
+    if (window.Mascot) {
+        var wrap = document.getElementById('shopMascotWrap');
+        var container = document.getElementById('shopMascot');
+        if (container) container.appendChild(Mascot.get('happy', { size: 120 }));
+    }
+    loadWallet();
+})();
+</script>
+{% endblock %}
